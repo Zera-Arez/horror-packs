@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Horror Packs — Minecraft Modpack Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Creepster&family=Share+Tech+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #070710;
+    --surface: #0f0f1a;
+    --card: #15151f;
+    --card-hover: #1c1c2a;
+    --border: #252535;
+    --border-bright: #3a3a55;
+    --accent: #7c3aed;
+    --accent2: #c026d3;
+    --accent-glow: rgba(124,58,237,0.25);
+    --red: #dc2626;
+    --text: #e2e0f0;
+    --text-muted: #7878a0;
+    --text-dim: #4a4a6a;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --font-horror: 'Creepster', cursive;
+    --font-mono: 'Share Tech Mono', monospace;
+    --radius: 10px;
+    --radius-lg: 14px;
+  }
+
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── SCANLINE overlay ─── */
+  body::before {
+    content: '';
+    pointer-events: none;
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 3px,
+      rgba(0,0,0,0.12) 3px,
+      rgba(0,0,0,0.12) 4px
+    );
+    z-index: 9999;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    font-family: var(--font-horror);
+    font-size: 26px;
+    color: #a855f7;
+    letter-spacing: 2px;
+    text-shadow: 0 0 20px rgba(168,85,247,0.5);
+    white-space: nowrap;
+  }
+  .logo span { color: var(--red); }
+  .header-divider { flex: 1; }
+  .stats-row {
+    display: flex;
+    gap: 10px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .stat-pill {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px 12px;
+  }
+  .stat-pill b { color: var(--text); }
+
+  /* ─── LAYOUT ─── */
+  .layout {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+    height: calc(100vh - 60px);
+  }
+
+  /* ─── SIDEBAR ─── */
+  aside {
+    width: 220px;
+    min-width: 220px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 16px 12px;
+    gap: 20px;
+  }
+  .aside-section { display: flex; flex-direction: column; gap: 6px; }
+  .aside-label {
+    font-size: 9px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    padding: 0 6px;
+    margin-bottom: 2px;
+  }
+  .add-btn {
+    width: 100%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    cursor: pointer;
+    transition: opacity .2s, transform .1s;
+    box-shadow: 0 4px 20px rgba(124,58,237,0.3);
+  }
+  .add-btn:hover { opacity: .85; }
+  .add-btn:active { transform: scale(0.97); }
+
+  .filter-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: var(--text-muted);
+    padding: 7px 10px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .filter-btn:hover { background: var(--card); color: var(--text); }
+  .filter-btn.active { background: var(--card); border-color: var(--accent); color: #c4b5fd; }
+  .filter-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .filter-count {
+    margin-left: auto;
+    font-size: 10px;
+    background: var(--border);
+    border-radius: 10px;
+    padding: 1px 7px;
+    color: var(--text-dim);
+  }
+  .sort-select {
+    width: 100%;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    cursor: pointer;
+    outline: none;
+  }
+  .sort-select:focus { border-color: var(--accent); }
+
+  /* ─── MAIN CONTENT ─── */
+  main {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .search-wrap {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .search-input {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+  .search-input::placeholder { color: var(--text-dim); }
+
+  /* ─── GRID ─── */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 16px;
+  }
+  .pack-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color .2s, transform .2s, box-shadow .2s;
+  }
+  .pack-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-3px);
+    box-shadow: 0 8px 30px rgba(124,58,237,0.2);
+  }
+  .card-banner {
+    height: 110px;
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .card-banner-bg {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 90px;
+    opacity: .1;
+    filter: blur(4px);
+  }
+  .card-emoji { font-size: 46px; position: relative; z-index: 1; }
+  .card-status-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-size: 10px;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-family: var(--font-mono);
+  }
+  .s-playing  { background:#16a34a22; color:#4ade80; border:1px solid #16a34a55; }
+  .s-finished { background:#7c3aed22; color:#a78bfa; border:1px solid #7c3aed55; }
+  .s-dropped  { background:#dc262622; color:#f87171; border:1px solid #dc262655; }
+  .s-wishlist { background:#ca8a0422; color:#fbbf24; border:1px solid #ca8a0455; }
+
+  .card-body { padding: 12px 14px 14px; }
+  .card-name {
+    font-family: var(--font-horror);
+    font-size: 17px;
+    color: #ddd6fe;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 2px;
+  }
+  .card-version { font-size: 10px; color: var(--text-dim); margin-bottom: 7px; }
+  .stars { font-size: 13px; letter-spacing: 1px; color: var(--amber); }
+  .stars .empty-star { color: var(--border-bright); }
+  .card-hours { font-size: 10px; color: var(--text-muted); margin-top: 5px; }
+  .tags-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .tag {
+    font-size: 9px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    background: var(--border);
+    color: var(--text-dim);
+    border: 1px solid var(--border-bright);
+  }
+
+  /* ─── EMPTY STATE ─── */
+  .empty-state {
+    grid-column: 1/-1;
+    text-align: center;
+    padding: 80px 20px;
+    color: var(--text-dim);
+  }
+  .empty-icon { font-size: 56px; margin-bottom: 14px; }
+  .empty-title {
+    font-family: var(--font-horror);
+    font-size: 24px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+  .empty-sub { font-size: 12px; }
+
+  /* ─── MODAL ─── */
+  .backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.85);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .backdrop.open { display: flex; }
+  .modal {
+    background: var(--card);
+    border: 1px solid var(--border-bright);
+    border-radius: var(--radius-lg);
+    width: 100%;
+    max-width: 500px;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,.8), 0 0 60px rgba(124,58,237,0.1);
+  }
+  .modal-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .modal-title { font-family: var(--font-horror); font-size: 21px; color: #c4b5fd; }
+  .close-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 20px;
+    cursor: pointer;
+    line-height: 1;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: background .15s;
+  }
+  .close-btn:hover { background: var(--border); color: var(--text); }
+  .modal-body {
+    padding: 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    flex: 1;
+  }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 2px; }
+  .form-input, .form-select, .form-textarea {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    outline: none;
+    transition: border-color .2s;
+    width: 100%;
+  }
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+  .form-textarea { resize: vertical; min-height: 80px; }
+
+  .emoji-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .emoji-opt {
+    font-size: 22px;
+    padding: 5px 7px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all .1s;
+    line-height: 1;
+  }
+  .emoji-opt:hover { background: var(--border); }
+  .emoji-opt.sel { border-color: var(--accent); background: rgba(124,58,237,.2); }
+
+  .status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .status-opt {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .status-opt:hover { border-color: var(--border-bright); color: var(--text); }
+  .status-opt.sel { border-color: var(--accent); background: rgba(124,58,237,.15); color: #c4b5fd; }
+
+  .star-row { display: flex; gap: 6px; }
+  .star-btn {
+    background: none;
+    border: none;
+    font-size: 26px;
+    cursor: pointer;
+    color: var(--border-bright);
+    transition: color .1s, transform .1s;
+    padding: 0 2px;
+    line-height: 1;
+  }
+  .star-btn.lit { color: var(--amber); }
+  .star-btn:hover { transform: scale(1.2); }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .modal-footer {
+    padding: 16px 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .btn-save {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    color: #fff;
+    padding: 10px 22px;
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    cursor: pointer;
+    transition: opacity .2s;
+    box-shadow: 0 4px 16px rgba(124,58,237,0.35);
+  }
+  .btn-save:hover { opacity: .85; }
+  .btn-cancel {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .btn-cancel:hover { border-color: var(--border-bright); color: var(--text); }
+  .btn-delete {
+    background: none;
+    border: 1px solid rgba(220,38,38,.4);
+    color: #f87171;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    cursor: pointer;
+    margin-right: auto;
+    transition: all .15s;
+  }
+  .btn-delete:hover { background: rgba(220,38,38,.1); }
+
+  /* ─── DETAIL MODAL ─── */
+  .detail-banner {
+    height: 140px;
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .detail-banner-bg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 120px; opacity: .08; filter: blur(6px); }
+  .detail-banner-emoji { font-size: 64px; position: relative; z-index: 1; }
+  .detail-body { padding: 20px; overflow-y: auto; flex: 1; }
+  .detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .detail-name { font-family: var(--font-horror); font-size: 28px; color: #ddd6fe; line-height: 1; }
+  .detail-stars { font-size: 20px; letter-spacing: 2px; color: var(--amber); margin-bottom: 12px; }
+  .detail-desc { font-size: 12px; color: var(--text-muted); line-height: 1.8; margin-bottom: 16px; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .detail-stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .detail-stat-label { font-size: 9px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 5px; }
+  .detail-stat-val { font-size: 15px; color: var(--text); }
+  .progress-bar { height: 3px; background: var(--border); border-radius: 2px; margin-top: 7px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 2px; transition: width .4s; }
+  .detail-link { font-size: 12px; color: #a78bfa; text-decoration: none; }
+  .detail-link:hover { text-decoration: underline; }
+
+  /* ─── SCROLLBAR ─── */
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 3px; }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 700px) {
+    aside { display: none; }
+    .stats-row { display: none; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">💀 Horror<span>Packs</span></div>
+  <div class="header-divider"></div>
+  <div class="stats-row">
+    <div class="stat-pill">Total : <b id="s-total">0</b></div>
+    <div class="stat-pill">En cours : <b id="s-playing">0</b></div>
+    <div class="stat-pill">Terminés : <b id="s-done">0</b></div>
+    <div class="stat-pill">⏱ <b id="s-hours">0h</b></div>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="aside-section">
+      <button class="add-btn" onclick="openAdd()">+ Ajouter un modpack</button>
+    </div>
+    <div class="aside-section">
+      <div class="aside-label">Statut</div>
+      <button class="filter-btn active" data-filter="all" onclick="setFilter('all',this)">
+        <span class="filter-dot" style="background:#7878a0"></span> Tous <span class="filter-count" id="fc-all">0</span>
+      </button>
+      <button class="filter-btn" data-filter="playing" onclick="setFilter('playing',this)">
+        <span class="filter-dot" style="background:#22c55e"></span> En cours <span class="filter-count" id="fc-playing">0</span>
+      </button>
+      <button class="filter-btn" data-filter="finished" onclick="setFilter('finished',this)">
+        <span class="filter-dot" style="background:#a78bfa"></span> Terminés <span class="filter-count" id="fc-finished">0</span>
+      </button>
+      <button class="filter-btn" data-filter="dropped" onclick="setFilter('dropped',this)">
+        <span class="filter-dot" style="background:#f87171"></span> Abandonnés <span class="filter-count" id="fc-dropped">0</span>
+      </button>
+      <button class="filter-btn" data-filter="wishlist" onclick="setFilter('wishlist',this)">
+        <span class="filter-dot" style="background:#fbbf24"></span> À essayer <span class="filter-count" id="fc-wishlist">0</span>
+      </button>
+    </div>
+    <div class="aside-section">
+      <div class="aside-label">Trier par</div>
+      <select class="sort-select" id="sort" onchange="render()">
+        <option value="date">Date d'ajout</option>
+        <option value="note">Note ↓</option>
+        <option value="hours">Heures ↓</option>
+        <option value="name">Nom A→Z</option>
+      </select>
+    </div>
+  </aside>
+
+  <main>
+    <div class="search-wrap">
+      <input class="search-input" id="search" placeholder="🔍  Rechercher un modpack, un tag..." oninput="render()">
+    </div>
+    <div class="grid" id="grid"></div>
+  </main>
+</div>
+
+<!-- FORM MODAL -->
+<div class="backdrop" id="form-backdrop" onclick="backdropClose(event,'form-backdrop')">
+  <div class="modal" id="form-modal">
+    <div class="modal-header">
+      <span class="modal-title" id="form-title">+ Nouveau modpack</span>
+      <button class="close-btn" onclick="closeModal('form-backdrop')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <div class="form-label">Emoji / Icône</div>
+        <div class="emoji-grid" id="emoji-grid"></div>
+      </div>
+      <div class="form-group">
+        <div class="form-label">Nom du modpack *</div>
+        <input class="form-input" id="f-name" placeholder="ex: Haunted World, Nightmare Craft…">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <div class="form-label">Version Minecraft</div>
+          <input class="form-input" id="f-version" placeholder="1.20.1">
+        </div>
+        <div class="form-group">
+          <div class="form-label">Plateforme</div>
+          <select class="form-select" id="f-platform">
+            <option value="">—</option>
+            <option>CurseForge</option>
+            <option>Modrinth</option>
+            <option>ATLauncher</option>
+            <option>Manual</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <div class="form-label">Description</div>
+        <textarea class="form-textarea" id="f-desc" placeholder="Ce modpack ajoute…"></textarea>
+      </div>
+      <div class="form-group">
+        <div class="form-label">Statut</div>
+        <div class="status-grid" id="status-grid"></div>
+      </div>
+      <div class="form-group">
+        <div class="form-label">Note (sur 5)</div>
+        <div class="star-row" id="star-row"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <div class="form-label">Heures de jeu</div>
+          <input class="form-input" id="f-hours" type="number" min="0" step="0.5" placeholder="12.5">
+        </div>
+        <div class="form-group">
+          <div class="form-label">Difficulté</div>
+          <select class="form-select" id="f-diff">
+            <option value="">—</option>
+            <option>Facile</option>
+            <option>Moyen</option>
+            <option>Difficile</option>
+            <option>Extrême</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <div class="form-label">Tags (séparés par virgules)</div>
+        <input class="form-input" id="f-tags" placeholder="survie, lore, co-op, sombre…">
+      </div>
+      <div class="form-group">
+        <div class="form-label">Lien CurseForge / Modrinth</div>
+        <input class="form-input" id="f-link" placeholder="https://www.curseforge.com/…">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-delete" id="btn-delete" style="display:none" onclick="doDelete()">🗑 Supprimer</button>
+      <button class="btn-cancel" onclick="closeModal('form-backdrop')">Annuler</button>
+      <button class="btn-save" onclick="savePack()">💾 Sauvegarder</button>
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="backdrop" id="detail-backdrop" onclick="backdropClose(event,'detail-backdrop')">
+  <div class="modal" id="detail-modal" style="max-width:480px"></div>
+</div>
+
+<script>
+const EMOJIS = ['👻','💀','🧟','🕷️','🕸️','🦇','🩸','☠️','🌑','⚰️','🔥','🌿','🧪','🗡️','🔮','🌫️','🕯️','🪦','😱','🐀','🦂','🌊','🌲','🏚️','🪓'];
+const STATUSES = [
+  {k:'playing',  l:'▶ En cours'},
+  {k:'finished', l:'✓ Terminé'},
+  {k:'dropped',  l:'✕ Abandonné'},
+  {k:'wishlist', l:'★ À essayer'},
+];
+
+let packs = [];
+let activeFilter = 'all';
+let editId = null;
+let fNote = 0;
+let fEmoji = '👻';
+let fStatus = 'wishlist';
+
+// ─── PERSISTENCE ───
+function loadPacks() {
+  try { packs = JSON.parse(localStorage.getItem('horrorpacks') || '[]'); } catch { packs = []; }
+}
+function savePacks() { localStorage.setItem('horrorpacks', JSON.stringify(packs)); }
+
+// ─── HELPERS ───
+function starsHtml(n, size = 14) {
+  let h = '';
+  for (let i = 1; i <= 5; i++)
+    h += `<span style="font-size:${size}px;color:${i<=n?'#f59e0b':'#3a3a55'}">${i<=n?'★':'☆'}</span>`;
+  return h;
+}
+function statusLabel(s) { return STATUSES.find(x=>x.k===s)?.l || s; }
+function statusClass(s) { return 's-'+s; }
+
+// ─── RENDER ───
+function render() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const sort = document.getElementById('sort').value;
+
+  // counts
+  const counts = { all: packs.length, playing:0, finished:0, dropped:0, wishlist:0 };
+  packs.forEach(p => { if (counts[p.status] !== undefined) counts[p.status]++; });
+  ['all','playing','finished','dropped','wishlist'].forEach(k => {
+    const el = document.getElementById('fc-'+k);
+    if (el) el.textContent = counts[k];
+  });
+
+  // stats
+  document.getElementById('s-total').textContent = packs.length;
+  document.getElementById('s-playing').textContent = counts.playing;
+  document.getElementById('s-done').textContent = counts.finished;
+  const totalH = packs.reduce((a,p)=>a+(parseFloat(p.hours)||0),0);
+  document.getElementById('s-hours').textContent = totalH.toFixed(0)+'h';
+
+  // filter + search
+  let list = packs.filter(p => {
+    if (activeFilter !== 'all' && p.status !== activeFilter) return false;
+    if (q && !p.name.toLowerCase().includes(q) && !(p.tags||'').toLowerCase().includes(q) && !(p.desc||'').toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  // sort
+  list.sort((a,b) => {
+    if (sort === 'note') return (b.note||0)-(a.note||0);
+    if (sort === 'hours') return (parseFloat(b.hours)||0)-(parseFloat(a.hours)||0);
+    if (sort === 'name') return a.name.localeCompare(b.name,'fr');
+    return b.id - a.id;
+  });
+
+  const grid = document.getElementById('grid');
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">🕯️</div>
+      <div class="empty-title">Aucun modpack trouvé</div>
+      <div class="empty-sub">Cliquez sur "+ Ajouter un modpack" pour commencer votre liste</div>
+    </div>`;
+    return;
+  }
+
+  grid.innerHTML = list.map(p => {
+    const tagItems = (p.tags||'').split(',').map(t=>t.trim()).filter(Boolean).slice(0,4);
+    return `<div class="pack-card" onclick="openDetail('${p.id}')">
+      <div class="card-banner">
+        <div class="card-banner-bg">${p.emoji}</div>
+        <span class="card-emoji">${p.emoji}</span>
+        <div class="card-status-badge ${statusClass(p.status)}">${statusLabel(p.status)}</div>
+      </div>
+      <div class="card-body">
+        <div class="card-name" title="${p.name}">${p.name}</div>
+        <div class="card-version">${p.version||'Version inconnue'}${p.platform?' · '+p.platform:''}</div>
+        <div>${starsHtml(p.note||0)}</div>
+        ${p.hours ? `<div class="card-hours">⏱ ${parseFloat(p.hours).toFixed(1)}h jouées</div>` : ''}
+        ${tagItems.length ? `<div class="tags-row">${tagItems.map(t=>`<span class="tag">${t}</span>`).join('')}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ─── FILTER ───
+function setFilter(f, btn) {
+  activeFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+// ─── FORM MODAL ───
+function buildFormUI() {
+  // emojis
+  document.getElementById('emoji-grid').innerHTML = EMOJIS.map(e =>
+    `<span class="emoji-opt${e===fEmoji?' sel':''}" onclick="pickEmoji('${e}',this)">${e}</span>`
+  ).join('');
+  // statuses
+  document.getElementById('status-grid').innerHTML = STATUSES.map(s =>
+    `<div class="status-opt${s.k===fStatus?' sel':''}" onclick="pickStatus('${s.k}',this)">${s.l}</div>`
+  ).join('');
+  // stars
+  document.getElementById('star-row').innerHTML = [1,2,3,4,5].map(i =>
+    `<button class="star-btn${i<=fNote?' lit':''}" onclick="pickNote(${i})" onmouseover="previewNote(${i})" onmouseout="renderStars()">★</button>`
+  ).join('');
+}
+
+function openAdd() {
+  editId = null; fNote = 0; fEmoji = '👻'; fStatus = 'wishlist';
+  document.getElementById('form-title').textContent = '+ Nouveau modpack';
+  document.getElementById('btn-delete').style.display = 'none';
+  ['name','version','desc','hours','tags','link'].forEach(k => document.getElementById('f-'+k).value = '');
+  document.getElementById('f-platform').value = '';
+  document.getElementById('f-diff').value = '';
+  buildFormUI();
+  document.getElementById('form-backdrop').classList.add('open');
+}
+
+function openEdit(id) {
+  const p = packs.find(x=>x.id==id);
+  if (!p) return;
+  editId = id; fNote = p.note||0; fEmoji = p.emoji||'👻'; fStatus = p.status||'wishlist';
+  document.getElementById('form-title').textContent = '✏ Modifier';
+  document.getElementById('btn-delete').style.display = 'block';
+  document.getElementById('f-name').value = p.name||'';
+  document.getElementById('f-version').value = p.version||'';
+  document.getElementById('f-platform').value = p.platform||'';
+  document.getElementById('f-desc').value = p.desc||'';
+  document.getElementById('f-hours').value = p.hours||'';
+  document.getElementById('f-diff').value = p.diff||'';
+  document.getElementById('f-tags').value = p.tags||'';
+  document.getElementById('f-link').value = p.link||'';
+  buildFormUI();
+  closeModal('detail-backdrop');
+  document.getElementById('form-backdrop').classList.add('open');
+}
+
+function pickEmoji(e, el) {
+  fEmoji = e;
+  document.querySelectorAll('.emoji-opt').forEach(x=>x.classList.remove('sel'));
+  el.classList.add('sel');
+}
+function pickStatus(s, el) {
+  fStatus = s;
+  document.querySelectorAll('.status-opt').forEach(x=>x.classList.remove('sel'));
+  el.classList.add('sel');
+}
+function pickNote(n) { fNote = n; renderStars(); }
+function previewNote(n) {
+  document.querySelectorAll('.star-btn').forEach((b,i)=>b.classList.toggle('lit',i<n));
+}
+function renderStars() {
+  document.querySelectorAll('.star-btn').forEach((b,i)=>b.classList.toggle('lit',i<fNote));
+}
+
+function savePack() {
+  const name = document.getElementById('f-name').value.trim();
+  if (!name) { document.getElementById('f-name').style.borderColor='var(--red)'; document.getElementById('f-name').focus(); return; }
+  document.getElementById('f-name').style.borderColor='';
+  const p = {
+    id: editId || Date.now(),
+    name,
+    emoji: fEmoji,
+    version: document.getElementById('f-version').value.trim(),
+    platform: document.getElementById('f-platform').value,
+    desc: document.getElementById('f-desc').value.trim(),
+    status: fStatus,
+    note: fNote,
+    hours: document.getElementById('f-hours').value,
+    diff: document.getElementById('f-diff').value,
+    tags: document.getElementById('f-tags').value.trim(),
+    link: document.getElementById('f-link').value.trim(),
+  };
+  if (editId) {
+    const idx = packs.findIndex(x=>x.id==editId);
+    if (idx>=0) packs[idx] = p;
+  } else {
+    packs.unshift(p);
+  }
+  savePacks();
+  closeModal('form-backdrop');
+  render();
+}
+
+function doDelete() {
+  if (!confirm('Supprimer ce modpack ?')) return;
+  packs = packs.filter(x=>x.id!=editId);
+  savePacks();
+  closeModal('form-backdrop');
+  render();
+}
+
+// ─── DETAIL MODAL ───
+function openDetail(id) {
+  const p = packs.find(x=>x.id==id);
+  if (!p) return;
+  const tagItems = (p.tags||'').split(',').map(t=>t.trim()).filter(Boolean);
+  document.getElementById('detail-modal').innerHTML = `
+    <div class="detail-banner">
+      <div class="detail-banner-bg">${p.emoji}</div>
+      <span class="detail-banner-emoji">${p.emoji}</span>
+      <div class="card-status-badge ${statusClass(p.status)}" style="position:absolute;top:12px;right:12px">${statusLabel(p.status)}</div>
+    </div>
+    <div class="detail-body">
+      <div class="detail-head">
+        <div class="detail-name">${p.name}</div>
+      </div>
+      <div class="detail-stars">${starsHtml(p.note||0, 20)}</div>
+      ${p.desc ? `<div class="detail-desc">${p.desc}</div>` : ''}
+      <div class="detail-grid">
+        <div class="detail-stat">
+          <div class="detail-stat-label">Version</div>
+          <div class="detail-stat-val">${p.version||'—'}</div>
+        </div>
+        <div class="detail-stat">
+          <div class="detail-stat-label">Plateforme</div>
+          <div class="detail-stat-val">${p.platform||'—'}</div>
+        </div>
+        <div class="detail-stat">
+          <div class="detail-stat-label">Heures jouées</div>
+          <div class="detail-stat-val">${p.hours ? parseFloat(p.hours).toFixed(1)+'h' : '—'}</div>
+        </div>
+        <div class="detail-stat">
+          <div class="detail-stat-label">Difficulté</div>
+          <div class="detail-stat-val">${p.diff||'—'}</div>
+        </div>
+        <div class="detail-stat" style="grid-column:1/-1">
+          <div class="detail-stat-label">Note</div>
+          <div class="detail-stat-val">${p.note||0} / 5</div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${(p.note||0)*20}%"></div></div>
+        </div>
+      </div>
+      ${tagItems.length ? `<div class="tags-row" style="margin-bottom:12px">${tagItems.map(t=>`<span class="tag">${t}</span>`).join('')}</div>` : ''}
+      ${p.link ? `<a class="detail-link" href="${p.link}" target="_blank" rel="noopener">🔗 Voir le modpack</a>` : ''}
+    </div>
+    <div class="modal-footer">
+      <button class="btn-delete" onclick="openEdit('${p.id}'); closeModal('detail-backdrop')">✏ Modifier</button>
+      <button class="btn-cancel" onclick="closeModal('detail-backdrop')">Fermer</button>
+    </div>`;
+  document.getElementById('detail-backdrop').classList.add('open');
+}
+
+// ─── MODAL HELPERS ───
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function backdropClose(e, id) { if (e.target.id === id) closeModal(id); }
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModal('form-backdrop'); closeModal('detail-backdrop'); }
+});
+
+// ─── INIT ───
+loadPacks();
+render();
+</script>
+</body>
+</html>
